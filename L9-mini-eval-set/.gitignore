@@ -1,0 +1,7 @@
+.idea/
+.vscode/
+target/
+*.log
+.env
+.env.local
+*.tmp

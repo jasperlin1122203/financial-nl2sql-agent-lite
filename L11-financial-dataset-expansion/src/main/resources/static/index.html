@@ -1,0 +1,1091 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Financial NL2SQL Agent Lite</title>
+    <style>
+        :root {
+            color-scheme: light;
+            --bg: #f6f8fb;
+            --panel: #ffffff;
+            --panel-soft: #f1f5f9;
+            --ink: #172033;
+            --muted: #64748b;
+            --line: #d7dee8;
+            --blue: #1f5eff;
+            --blue-soft: #e7efff;
+            --green: #087f5b;
+            --green-soft: #e6f5ef;
+            --red: #b42318;
+            --red-soft: #fff0ed;
+            --amber: #996300;
+            --amber-soft: #fff7df;
+            --code: #111827;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--ink);
+            font-family: Arial, "Microsoft JhengHei", "PingFang TC", sans-serif;
+            font-size: 15px;
+        }
+
+        button,
+        input,
+        select {
+            font: inherit;
+        }
+
+        button {
+            border: 1px solid transparent;
+            border-radius: 6px;
+            cursor: pointer;
+            min-height: 38px;
+            padding: 0 14px;
+        }
+
+        button:disabled {
+            cursor: not-allowed;
+            opacity: 0.6;
+        }
+
+        .app-shell {
+            min-height: 100vh;
+            display: grid;
+            grid-template-rows: auto 1fr;
+        }
+
+        .topbar {
+            background: #ffffff;
+            border-bottom: 1px solid var(--line);
+            padding: 16px 22px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+        }
+
+        .brand {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .brand h1 {
+            margin: 0;
+            font-size: 22px;
+            line-height: 1.2;
+            letter-spacing: 0;
+        }
+
+        .brand span {
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        .status-strip {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            justify-content: flex-end;
+        }
+
+        .pill {
+            border: 1px solid var(--line);
+            border-radius: 999px;
+            background: var(--panel-soft);
+            color: var(--ink);
+            font-size: 12px;
+            line-height: 1;
+            padding: 8px 10px;
+            white-space: nowrap;
+        }
+
+        .pill.ok {
+            background: var(--green-soft);
+            color: var(--green);
+            border-color: #b7e4d1;
+        }
+
+        .pill.warn {
+            background: var(--amber-soft);
+            color: var(--amber);
+            border-color: #f1d58a;
+        }
+
+        .layout {
+            width: min(1600px, 100%);
+            margin: 0 auto;
+            padding: 18px;
+            display: grid;
+            grid-template-columns: minmax(260px, 320px) minmax(520px, 1fr) minmax(280px, 360px);
+            gap: 16px;
+            align-items: start;
+        }
+
+        .panel {
+            background: var(--panel);
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            min-width: 0;
+        }
+
+        .panel-header {
+            border-bottom: 1px solid var(--line);
+            padding: 14px 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .panel-title {
+            margin: 0;
+            font-size: 15px;
+            letter-spacing: 0;
+        }
+
+        .panel-body {
+            padding: 16px;
+        }
+
+        .catalog-list {
+            display: grid;
+            gap: 12px;
+        }
+
+        .table-block {
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            overflow: hidden;
+            background: #ffffff;
+        }
+
+        .table-block summary {
+            list-style: none;
+            cursor: pointer;
+            padding: 12px;
+            display: flex;
+            align-items: start;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        .table-block summary::-webkit-details-marker {
+            display: none;
+        }
+
+        .table-name {
+            font-weight: 700;
+            word-break: break-word;
+        }
+
+        .table-desc {
+            margin-top: 5px;
+            color: var(--muted);
+            font-size: 12px;
+            line-height: 1.4;
+        }
+
+        .column-list {
+            border-top: 1px solid var(--line);
+            padding: 10px 12px 12px;
+            display: grid;
+            gap: 8px;
+            background: #fbfcfe;
+        }
+
+        .column-row {
+            display: grid;
+            grid-template-columns: minmax(90px, 1fr) auto;
+            gap: 8px;
+            align-items: start;
+            font-size: 12px;
+        }
+
+        .column-type {
+            color: var(--muted);
+            font-family: Consolas, monospace;
+        }
+
+        .query-form {
+            display: grid;
+            gap: 10px;
+        }
+
+        .question-row {
+            display: grid;
+            grid-template-columns: 1fr auto;
+            gap: 10px;
+        }
+
+        .question-input {
+            width: 100%;
+            min-height: 42px;
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            padding: 0 12px;
+            outline: none;
+            background: #ffffff;
+        }
+
+        .question-input:focus {
+            border-color: var(--blue);
+            box-shadow: 0 0 0 3px rgba(31, 94, 255, 0.14);
+        }
+
+        .primary-button {
+            background: var(--blue);
+            color: #ffffff;
+            border-color: var(--blue);
+            font-weight: 700;
+        }
+
+        .secondary-button {
+            background: #ffffff;
+            color: var(--ink);
+            border-color: var(--line);
+        }
+
+        .examples {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .example-button {
+            min-height: 30px;
+            padding: 0 10px;
+            background: var(--blue-soft);
+            border-color: #bed0ff;
+            color: #1742aa;
+            font-size: 12px;
+        }
+
+        .result-grid {
+            display: grid;
+            gap: 14px;
+            margin-top: 16px;
+        }
+
+        .summary-line {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 8px;
+        }
+
+        .metric {
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            padding: 10px;
+            background: #ffffff;
+            min-height: 70px;
+        }
+
+        .metric-label {
+            color: var(--muted);
+            font-size: 12px;
+            margin-bottom: 7px;
+        }
+
+        .metric-value {
+            font-weight: 700;
+            word-break: break-word;
+        }
+
+        .metric.success .metric-value {
+            color: var(--green);
+        }
+
+        .metric.rejected .metric-value,
+        .metric.error .metric-value {
+            color: var(--red);
+        }
+
+        .code-block {
+            margin: 0;
+            padding: 14px;
+            border-radius: 6px;
+            background: var(--code);
+            color: #d1fae5;
+            overflow-x: auto;
+            font-family: Consolas, "Courier New", monospace;
+            font-size: 13px;
+            line-height: 1.45;
+            white-space: pre-wrap;
+        }
+
+        .data-table-wrap {
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            overflow: auto;
+            max-height: 380px;
+            background: #ffffff;
+        }
+
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 520px;
+        }
+
+        .data-table th,
+        .data-table td {
+            border-bottom: 1px solid var(--line);
+            padding: 10px 12px;
+            text-align: left;
+            vertical-align: top;
+            white-space: nowrap;
+        }
+
+        .data-table th {
+            background: #f8fafc;
+            color: #334155;
+            font-size: 12px;
+            position: sticky;
+            top: 0;
+        }
+
+        .bar-list {
+            display: grid;
+            gap: 9px;
+        }
+
+        .bar-row {
+            display: grid;
+            grid-template-columns: minmax(120px, 180px) 1fr auto;
+            gap: 10px;
+            align-items: center;
+            font-size: 13px;
+        }
+
+        .bar-track {
+            height: 10px;
+            background: #e2e8f0;
+            border-radius: 999px;
+            overflow: hidden;
+        }
+
+        .bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #1f5eff, #087f5b);
+        }
+
+        .retrieval-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px;
+        }
+
+        .retrieval-card {
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            background: #fbfcfe;
+            padding: 12px;
+            min-width: 0;
+        }
+
+        .tag-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 8px;
+        }
+
+        .tag {
+            border: 1px solid #bed0ff;
+            border-radius: 999px;
+            background: var(--blue-soft);
+            color: #1742aa;
+            font-size: 12px;
+            padding: 5px 8px;
+        }
+
+        .history-list {
+            display: grid;
+            gap: 8px;
+        }
+
+        .history-item {
+            width: 100%;
+            height: auto;
+            min-height: 56px;
+            padding: 10px;
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            background: #ffffff;
+            text-align: left;
+        }
+
+        .history-question {
+            font-weight: 700;
+            font-size: 12px;
+            margin-bottom: 6px;
+            word-break: break-word;
+        }
+
+        .history-meta {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            color: var(--muted);
+            font-size: 11px;
+        }
+
+        .detail-list {
+            display: grid;
+            gap: 10px;
+        }
+
+        .detail-row {
+            display: grid;
+            gap: 4px;
+            border-bottom: 1px solid var(--line);
+            padding-bottom: 10px;
+        }
+
+        .detail-row:last-child {
+            border-bottom: 0;
+            padding-bottom: 0;
+        }
+
+        .detail-label {
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        .detail-value {
+            word-break: break-word;
+        }
+
+        .empty-state {
+            color: var(--muted);
+            background: #f8fafc;
+            border: 1px dashed var(--line);
+            border-radius: 6px;
+            padding: 16px;
+            line-height: 1.5;
+        }
+
+        .error-banner {
+            display: none;
+            margin-top: 12px;
+            padding: 12px;
+            border: 1px solid #ffc9c2;
+            border-radius: 6px;
+            background: var(--red-soft);
+            color: var(--red);
+        }
+
+        @media (max-width: 1180px) {
+            .layout {
+                grid-template-columns: minmax(240px, 300px) minmax(0, 1fr);
+            }
+
+            .history-panel {
+                grid-column: 1 / -1;
+            }
+        }
+
+        @media (max-width: 820px) {
+            .topbar {
+                align-items: stretch;
+                flex-direction: column;
+            }
+
+            .status-strip {
+                justify-content: flex-start;
+            }
+
+            .layout {
+                grid-template-columns: 1fr;
+                padding: 12px;
+            }
+
+            .question-row,
+            .summary-line,
+            .retrieval-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .bar-row {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="app-shell">
+    <header class="topbar">
+        <div class="brand">
+            <h1>Financial NL2SQL Agent Lite</h1>
+            <span>Checkpoint L11 financial dataset expansion</span>
+        </div>
+        <div class="status-strip" id="statusStrip">
+            <span class="pill warn">Loading backend status</span>
+        </div>
+    </header>
+
+    <main class="layout">
+        <section class="panel">
+            <div class="panel-header">
+                <h2 class="panel-title">Data Catalog</h2>
+                <button class="secondary-button" id="refreshCatalogButton" type="button">Refresh</button>
+            </div>
+            <div class="panel-body">
+                <div class="catalog-list" id="catalogList">
+                    <div class="empty-state">Loading tables and columns.</div>
+                </div>
+            </div>
+        </section>
+
+        <section class="panel">
+            <div class="panel-header">
+                <h2 class="panel-title">Run Query</h2>
+                <button class="secondary-button" id="refreshHistoryTopButton" type="button">Refresh History</button>
+            </div>
+            <div class="panel-body">
+                <form class="query-form" id="queryForm">
+                    <div class="question-row">
+                        <input class="question-input" id="questionInput" name="question" autocomplete="off"
+                               value="show top revenue companies for the latest quarter">
+                        <button class="primary-button" id="askButton" type="submit">Run</button>
+                    </div>
+                    <div class="examples" aria-label="Example questions">
+                        <button class="example-button" type="button" data-question="show top revenue companies for the latest quarter">Top revenue</button>
+                        <button class="example-button" type="button" data-question="find companies with low PE ratio and high revenue growth">Low PE, high growth</button>
+                        <button class="example-button" type="button" data-question="show average PE ratio by sector">PE by sector</button>
+                        <button class="example-button" type="button" data-question="show macro indicators for 2025">Macro indicators</button>
+                        <button class="example-button" type="button" data-question="show companies that beat revenue estimates">Revenue beat</button>
+                        <button class="example-button" type="button" data-question="find companies with PE below sector average and growth above sector average">Sector benchmark</button>
+                    </div>
+                </form>
+
+                <div class="error-banner" id="errorBanner"></div>
+
+                <div class="result-grid">
+                    <div class="summary-line" id="summaryLine">
+                        <div class="metric">
+                            <div class="metric-label">Status</div>
+                            <div class="metric-value">Not run</div>
+                        </div>
+                        <div class="metric">
+                            <div class="metric-label">Generator</div>
+                            <div class="metric-value">Pending</div>
+                        </div>
+                        <div class="metric">
+                            <div class="metric-label">Rows</div>
+                            <div class="metric-value">0</div>
+                        </div>
+                        <div class="metric">
+                            <div class="metric-label">History ID</div>
+                            <div class="metric-value">None</div>
+                        </div>
+                    </div>
+
+                    <section>
+                        <div class="panel-header" style="padding-left:0;padding-right:0;border-bottom:0;">
+                            <h3 class="panel-title">Generated SQL</h3>
+                        </div>
+                        <pre class="code-block" id="sqlBlock">Run a question to see SQL.</pre>
+                    </section>
+
+                    <section>
+                        <div class="panel-header" style="padding-left:0;padding-right:0;border-bottom:0;">
+                            <h3 class="panel-title">Retrieved Context</h3>
+                        </div>
+                        <div id="retrievalBlock" class="empty-state">Run a question to see retrieved tables and glossary terms.</div>
+                    </section>
+
+                    <section>
+                        <div class="panel-header" style="padding-left:0;padding-right:0;border-bottom:0;">
+                            <h3 class="panel-title">Result Table</h3>
+                        </div>
+                        <div id="tableResult" class="empty-state">No result yet.</div>
+                    </section>
+
+                    <section>
+                        <div class="panel-header" style="padding-left:0;padding-right:0;border-bottom:0;">
+                            <h3 class="panel-title">Quick Bar View</h3>
+                        </div>
+                        <div id="barResult" class="empty-state">A numeric second column will render as bars.</div>
+                    </section>
+                </div>
+            </div>
+        </section>
+
+        <section class="panel history-panel">
+            <div class="panel-header">
+                <h2 class="panel-title">Query History</h2>
+                <button class="secondary-button" id="refreshHistoryButton" type="button">Refresh</button>
+            </div>
+            <div class="panel-body">
+                <div class="history-list" id="historyList">
+                    <div class="empty-state">No history loaded.</div>
+                </div>
+            </div>
+            <div class="panel-header">
+                <h2 class="panel-title">Run Detail</h2>
+            </div>
+            <div class="panel-body">
+                <div id="historyDetail" class="empty-state">Select a history item or run a query.</div>
+            </div>
+            <div class="panel-header">
+                <h2 class="panel-title">Mini Eval</h2>
+                <button class="secondary-button" id="runEvalButton" type="button">Run Eval</button>
+            </div>
+            <div class="panel-body">
+                <div id="evalSummary" class="empty-state">Run the mini eval set to check NL2SQL quality and SQL safety.</div>
+                <div id="evalCases" class="history-list" style="margin-top: 10px;"></div>
+            </div>
+        </section>
+    </main>
+</div>
+
+<script>
+    const state = {
+        catalog: [],
+        history: [],
+        lastAskResponse: null
+    };
+
+    const elements = {
+        statusStrip: document.getElementById("statusStrip"),
+        catalogList: document.getElementById("catalogList"),
+        queryForm: document.getElementById("queryForm"),
+        questionInput: document.getElementById("questionInput"),
+        askButton: document.getElementById("askButton"),
+        errorBanner: document.getElementById("errorBanner"),
+        summaryLine: document.getElementById("summaryLine"),
+        sqlBlock: document.getElementById("sqlBlock"),
+        retrievalBlock: document.getElementById("retrievalBlock"),
+        tableResult: document.getElementById("tableResult"),
+        barResult: document.getElementById("barResult"),
+        historyList: document.getElementById("historyList"),
+        historyDetail: document.getElementById("historyDetail"),
+        runEvalButton: document.getElementById("runEvalButton"),
+        evalSummary: document.getElementById("evalSummary"),
+        evalCases: document.getElementById("evalCases"),
+        refreshCatalogButton: document.getElementById("refreshCatalogButton"),
+        refreshHistoryButton: document.getElementById("refreshHistoryButton"),
+        refreshHistoryTopButton: document.getElementById("refreshHistoryTopButton")
+    };
+
+    document.addEventListener("DOMContentLoaded", async () => {
+        bindEvents();
+        await Promise.allSettled([
+            loadStatus(),
+            loadCatalog(),
+            loadHistory()
+        ]);
+    });
+
+    function bindEvents() {
+        elements.queryForm.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            await askQuestion();
+        });
+
+        document.querySelectorAll("[data-question]").forEach((button) => {
+            button.addEventListener("click", () => {
+                elements.questionInput.value = button.dataset.question;
+                elements.questionInput.focus();
+            });
+        });
+
+        elements.refreshCatalogButton.addEventListener("click", loadCatalog);
+        elements.refreshHistoryButton.addEventListener("click", loadHistory);
+        elements.refreshHistoryTopButton.addEventListener("click", loadHistory);
+        elements.runEvalButton.addEventListener("click", runEval);
+    }
+
+    async function loadStatus() {
+        try {
+            const [health, ai] = await Promise.all([
+                fetchJson("/api/health"),
+                fetchJson("/api/ai/status")
+            ]);
+
+            elements.statusStrip.innerHTML = "";
+            elements.statusStrip.appendChild(statusPill(`API ${health.status}`, "ok"));
+            elements.statusStrip.appendChild(statusPill(`AI ${ai.openAiConfigured ? "configured" : "fallback"}`, ai.openAiConfigured ? "ok" : "warn"));
+            elements.statusStrip.appendChild(statusPill(`Model ${ai.model || "default"}`, ""));
+        } catch (error) {
+            elements.statusStrip.innerHTML = "";
+            elements.statusStrip.appendChild(statusPill("Backend unavailable", "warn"));
+        }
+    }
+
+    async function loadCatalog() {
+        try {
+            const response = await fetchJson("/api/schema");
+            state.catalog = response.tables || [];
+            renderCatalog();
+        } catch (error) {
+            elements.catalogList.innerHTML = `<div class="empty-state">Unable to load catalog.</div>`;
+        }
+    }
+
+    async function askQuestion() {
+        const question = elements.questionInput.value.trim();
+        if (!question) {
+            showError("Please enter a question.");
+            return;
+        }
+
+        hideError();
+        elements.askButton.disabled = true;
+        elements.askButton.textContent = "Running";
+
+        try {
+            const response = await fetchJson("/api/ask", {
+                method: "POST",
+                headers: {"Content-Type": "application/json; charset=utf-8"},
+                body: JSON.stringify({question})
+            });
+
+            state.lastAskResponse = response;
+            renderAskResponse(response);
+            await loadHistory();
+
+            if (response.historyId) {
+                await loadHistoryDetail(response.historyId);
+            }
+        } catch (error) {
+            showError(error.message || "Request failed.");
+        } finally {
+            elements.askButton.disabled = false;
+            elements.askButton.textContent = "Run";
+        }
+    }
+
+    async function loadHistory() {
+        try {
+            const response = await fetchJson("/api/query-history?limit=10");
+            state.history = response.entries || [];
+            renderHistoryList();
+        } catch (error) {
+            elements.historyList.innerHTML = `<div class="empty-state">Unable to load history.</div>`;
+        }
+    }
+
+    async function loadHistoryDetail(id) {
+        try {
+            const response = await fetchJson(`/api/query-history/${id}`);
+            renderHistoryDetail(response.entry);
+        } catch (error) {
+            elements.historyDetail.innerHTML = `<div class="empty-state">Unable to load run detail.</div>`;
+        }
+    }
+
+    async function runEval() {
+        elements.runEvalButton.disabled = true;
+        elements.runEvalButton.textContent = "Running";
+        elements.evalSummary.className = "empty-state";
+        elements.evalSummary.textContent = "Running mini eval set.";
+        elements.evalCases.innerHTML = "";
+
+        try {
+            const response = await fetchJson("/api/evals/run", {
+                method: "POST",
+                headers: {"Content-Type": "application/json; charset=utf-8"}
+            });
+            renderEval(response);
+        } catch (error) {
+            elements.evalSummary.className = "empty-state";
+            elements.evalSummary.textContent = "Unable to run eval.";
+            showError(error.message || "Eval request failed.");
+        } finally {
+            elements.runEvalButton.disabled = false;
+            elements.runEvalButton.textContent = "Run Eval";
+        }
+    }
+
+    async function fetchJson(url, options) {
+        const response = await fetch(url, options);
+        if (!response.ok) {
+            throw new Error(`${response.status} ${response.statusText}`);
+        }
+        return response.json();
+    }
+
+    function renderCatalog() {
+        if (state.catalog.length === 0) {
+            elements.catalogList.innerHTML = `<div class="empty-state">No tables returned.</div>`;
+            return;
+        }
+
+        elements.catalogList.innerHTML = state.catalog.map((table, index) => `
+            <details class="table-block" ${index < 2 ? "open" : ""}>
+                <summary>
+                    <div>
+                        <div class="table-name">${escapeHtml(table.tableName)}</div>
+                        <div class="table-desc">${escapeHtml(table.description)}</div>
+                    </div>
+                    <span class="pill">${table.columns.length} columns</span>
+                </summary>
+                <div class="column-list">
+                    ${table.columns.map((column) => `
+                        <div class="column-row">
+                            <div>
+                                <strong>${escapeHtml(column.columnName)}</strong>
+                                <div class="table-desc">${escapeHtml(column.description)}</div>
+                            </div>
+                            <div class="column-type">${escapeHtml(column.dataType)}</div>
+                        </div>
+                    `).join("")}
+                </div>
+            </details>
+        `).join("");
+    }
+
+    function renderAskResponse(response) {
+        const statusClass = response.status === "SUCCESS" ? "success" : response.status === "REJECTED" || response.status === "ERROR" ? "error" : "";
+
+        elements.summaryLine.innerHTML = `
+            <div class="metric ${statusClass}">
+                <div class="metric-label">Status</div>
+                <div class="metric-value">${escapeHtml(response.status)}</div>
+            </div>
+            <div class="metric">
+                <div class="metric-label">Generator</div>
+                <div class="metric-value">${escapeHtml(response.generatorSource || "unknown")}</div>
+            </div>
+            <div class="metric">
+                <div class="metric-label">Rows</div>
+                <div class="metric-value">${response.rowCount ?? 0}</div>
+            </div>
+            <div class="metric">
+                <div class="metric-label">History ID</div>
+                <div class="metric-value">${response.historyId ?? "None"}</div>
+            </div>
+        `;
+
+        elements.sqlBlock.textContent = response.sql || response.message || "No SQL generated.";
+        renderRetrievedContext(response.retrievedContext);
+        renderTable(response.data || []);
+        renderBars(response.data || []);
+    }
+
+    function renderRetrievedContext(context) {
+        if (!context) {
+            elements.retrievalBlock.className = "empty-state";
+            elements.retrievalBlock.textContent = "No retrieval context returned.";
+            return;
+        }
+
+        const tableTags = (context.tables || [])
+            .map((table) => `<span class="tag" title="${escapeHtml(table.reason || "")}">${escapeHtml(table.tableName)}</span>`)
+            .join("");
+        const glossaryTags = (context.glossaryTerms || [])
+            .map((term) => `<span class="tag" title="${escapeHtml(term.definition || "")}">${escapeHtml(term.term)}</span>`)
+            .join("");
+
+        elements.retrievalBlock.className = "retrieval-grid";
+        elements.retrievalBlock.innerHTML = `
+            <div class="retrieval-card">
+                <div class="metric-label">Tables used as context</div>
+                <div class="tag-list">${tableTags || `<span class="table-desc">No table matched.</span>`}</div>
+            </div>
+            <div class="retrieval-card">
+                <div class="metric-label">Glossary rules</div>
+                <div class="tag-list">${glossaryTags || `<span class="table-desc">No glossary rule matched.</span>`}</div>
+            </div>
+        `;
+    }
+
+    function renderTable(rows) {
+        if (rows.length === 0) {
+            elements.tableResult.className = "empty-state";
+            elements.tableResult.textContent = "No rows returned.";
+            return;
+        }
+
+        const columns = Object.keys(rows[0]);
+        elements.tableResult.className = "data-table-wrap";
+        elements.tableResult.innerHTML = `
+            <table class="data-table">
+                <thead>
+                    <tr>${columns.map((column) => `<th>${escapeHtml(column)}</th>`).join("")}</tr>
+                </thead>
+                <tbody>
+                    ${rows.map((row) => `
+                        <tr>
+                            ${columns.map((column) => `<td>${escapeHtml(formatValue(row[column]))}</td>`).join("")}
+                        </tr>
+                    `).join("")}
+                </tbody>
+            </table>
+        `;
+    }
+
+    function renderBars(rows) {
+        if (rows.length === 0) {
+            elements.barResult.className = "empty-state";
+            elements.barResult.textContent = "No numeric data available.";
+            return;
+        }
+
+        const columns = Object.keys(rows[0]);
+        const labelColumn = columns[0];
+        const valueColumn = columns.find((column) => rows.some((row) => typeof Number(row[column]) === "number" && Number.isFinite(Number(row[column]))));
+
+        if (!labelColumn || !valueColumn || labelColumn === valueColumn) {
+            elements.barResult.className = "empty-state";
+            elements.barResult.textContent = "No chartable numeric column found.";
+            return;
+        }
+
+        const values = rows.map((row) => Math.abs(Number(row[valueColumn]) || 0));
+        const max = Math.max(...values, 1);
+
+        elements.barResult.className = "bar-list";
+        elements.barResult.innerHTML = rows.slice(0, 8).map((row) => {
+            const rawValue = Number(row[valueColumn]) || 0;
+            const width = Math.max(3, Math.round(Math.abs(rawValue) / max * 100));
+            return `
+                <div class="bar-row">
+                    <div>${escapeHtml(formatValue(row[labelColumn]))}</div>
+                    <div class="bar-track"><div class="bar-fill" style="width:${width}%"></div></div>
+                    <div>${escapeHtml(formatValue(row[valueColumn]))}</div>
+                </div>
+            `;
+        }).join("");
+    }
+
+    function renderHistoryList() {
+        if (state.history.length === 0) {
+            elements.historyList.innerHTML = `<div class="empty-state">No query history yet.</div>`;
+            return;
+        }
+
+        elements.historyList.innerHTML = state.history.map((entry) => `
+            <button class="history-item" type="button" data-history-id="${entry.id}">
+                <div class="history-question">${escapeHtml(entry.question)}</div>
+                <div class="history-meta">
+                    <span>${escapeHtml(entry.status)}</span>
+                    <span>${escapeHtml(entry.generatorSource || "unknown")}</span>
+                    <span>ID ${entry.id}</span>
+                </div>
+            </button>
+        `).join("");
+
+        elements.historyList.querySelectorAll("[data-history-id]").forEach((button) => {
+            button.addEventListener("click", () => loadHistoryDetail(button.dataset.historyId));
+        });
+    }
+
+    function renderHistoryDetail(entry) {
+        if (!entry) {
+            elements.historyDetail.innerHTML = `<div class="empty-state">No detail returned.</div>`;
+            return;
+        }
+
+        elements.historyDetail.className = "detail-list";
+        elements.historyDetail.innerHTML = `
+            ${detailRow("ID", entry.id)}
+            ${detailRow("Status", entry.status)}
+            ${detailRow("Question", entry.question)}
+            ${detailRow("Generator", entry.generatorSource || "unknown")}
+            ${detailRow("Intent", entry.intent || "none")}
+            ${detailRow("Retrieved Tables", (entry.retrievedTables || []).join(", ") || "none")}
+            ${detailRow("Glossary Terms", (entry.retrievedGlossaryTerms || []).join(", ") || "none")}
+            ${detailRow("Safe", entry.safe === null || entry.safe === undefined ? "not validated" : String(entry.safe))}
+            ${detailRow("Validation", entry.validationReason || "none")}
+            ${detailRow("Rows", entry.rowCount)}
+            ${detailRow("Error", entry.errorMessage || "none")}
+            ${detailRow("Created At", entry.createdAt || "unknown")}
+        `;
+    }
+
+    function renderEval(response) {
+        const percent = Math.round((response.successRate || 0) * 100);
+        const tone = response.failed === 0 ? "success" : "error";
+
+        elements.evalSummary.className = `metric ${tone}`;
+        elements.evalSummary.innerHTML = `
+            <div class="metric-label">Eval Summary</div>
+            <div class="metric-value">${response.passed}/${response.total} passed (${percent}%)</div>
+            <div class="table-desc" style="margin-top: 8px;">
+                Executable SQL: ${response.executableSql} · Unsafe blocked: ${response.unsafeBlocked}
+            </div>
+        `;
+
+        elements.evalCases.innerHTML = (response.cases || []).map((result) => {
+            const caseTone = result.passed ? "ok" : "warn";
+            const issueText = result.issues && result.issues.length > 0
+                ? result.issues.join(" ")
+                : "No issues";
+            const retrievalText = [
+                ...(result.retrievedTables || []),
+                ...(result.retrievedGlossaryTerms || [])
+            ].join(", ") || "no retrieval check";
+            return `
+                <button class="history-item" type="button" title="${escapeHtml(issueText)}">
+                    <div class="history-question">${escapeHtml(result.id)}</div>
+                    <div class="history-meta">
+                        <span class="pill ${caseTone}">${result.passed ? "PASS" : "FAIL"}</span>
+                        <span>${escapeHtml(result.category)}</span>
+                        <span>${escapeHtml(result.actualStatus)}</span>
+                        <span>${escapeHtml(retrievalText)}</span>
+                    </div>
+                </button>
+            `;
+        }).join("");
+    }
+
+    function detailRow(label, value) {
+        return `
+            <div class="detail-row">
+                <div class="detail-label">${escapeHtml(label)}</div>
+                <div class="detail-value">${escapeHtml(formatValue(value))}</div>
+            </div>
+        `;
+    }
+
+    function statusPill(text, tone) {
+        const span = document.createElement("span");
+        span.className = `pill ${tone || ""}`.trim();
+        span.textContent = text;
+        return span;
+    }
+
+    function showError(message) {
+        elements.errorBanner.style.display = "block";
+        elements.errorBanner.textContent = message;
+    }
+
+    function hideError() {
+        elements.errorBanner.style.display = "none";
+        elements.errorBanner.textContent = "";
+    }
+
+    function formatValue(value) {
+        if (value === null || value === undefined) {
+            return "";
+        }
+
+        if (typeof value === "number") {
+            return Number.isInteger(value) ? String(value) : value.toFixed(2);
+        }
+
+        return String(value);
+    }
+
+    function escapeHtml(value) {
+        return String(value)
+            .replaceAll("&", "&amp;")
+            .replaceAll("<", "&lt;")
+            .replaceAll(">", "&gt;")
+            .replaceAll('"', "&quot;")
+            .replaceAll("'", "&#039;");
+    }
+</script>
+</body>
+</html>
